@@ -9,7 +9,16 @@ export type Track = {
   status: 'PROCESSING' | 'READY' | 'PUBLISHED' | 'REMOVED' | 'FAILED';
   failureReason: string | null;
   mine: boolean;
+  liked: boolean;
 };
+
+export type PlaylistSummary = { id: string; title: string; version: number; trackCount: number };
+export type PlaylistItem = { id: string; track: Track };
+export type Playlist = { id: string; title: string; version: number; items: PlaylistItem[] };
+export type PlaylistEdit =
+  | { op: 'add'; trackId: string }
+  | { op: 'remove'; itemId: string }
+  | { op: 'move'; itemId: string; toIndex: number };
 
 export type TrackPage = { tracks: Track[]; nextCursor: string | null; canUpload: boolean };
 
@@ -48,8 +57,8 @@ export async function api<T = void>(path: string, init?: RequestInit): Promise<T
   return parse<T>(res);
 }
 
-const json = (data: unknown): RequestInit => ({
-  method: 'POST',
+const json = (data: unknown, method = 'POST'): RequestInit => ({
+  method,
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(data),
 });
@@ -77,6 +86,34 @@ export const deleteTrack = (id: string) => api(`/tracks/${id}`, { method: 'DELET
 
 export const startPlayback = (trackId: string) =>
   api<{ manifestUrl: string; durationMs: number }>('/playback/sessions', json({ trackId }));
+
+export const likedTracks = () => api<{ tracks: Track[] }>('/me/library/tracks').then((r) => r.tracks);
+
+export const setLiked = (id: string, liked: boolean) =>
+  api(`/me/library/tracks/${id}`, { method: liked ? 'PUT' : 'DELETE' });
+
+export const recentTracks = () => api<{ tracks: Track[] }>('/me/history').then((r) => r.tracks);
+
+export const recordPlay = (trackId: string) => api('/me/history', json({ trackId }));
+
+export const loadQueue = () => api<{ tracks: Track[]; currentIndex: number }>('/me/queue');
+
+export const saveQueue = (trackIds: string[], currentIndex: number) =>
+  api('/me/queue', json({ trackIds, currentIndex }, 'PUT'));
+
+export const listPlaylists = () => api<{ playlists: PlaylistSummary[] }>('/playlists').then((r) => r.playlists);
+
+export const createPlaylist = (title: string) =>
+  api<{ playlist: PlaylistSummary }>('/playlists', json({ title })).then((r) => r.playlist);
+
+export const getPlaylist = (id: string) => api<{ playlist: Playlist }>(`/playlists/${id}`).then((r) => r.playlist);
+
+export const renamePlaylist = (id: string, title: string) => api(`/playlists/${id}`, json({ title }, 'PATCH'));
+
+export const deletePlaylist = (id: string) => api(`/playlists/${id}`, { method: 'DELETE' });
+
+export const editPlaylist = (id: string, version: number, edit: PlaylistEdit) =>
+  api<{ playlist: Playlist }>(`/playlists/${id}/items`, json({ ...edit, version }, 'PATCH')).then((r) => r.playlist);
 
 export const formatTime = (seconds: number) => {
   const whole = Math.max(0, Math.floor(seconds || 0));

@@ -15,7 +15,7 @@
     "dev:web": "npm run dev -w web",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w api",
+    "test": "npm test -w api && npm test -w web",
     "build": "npm run build --workspaces",
     "samples": "node scripts/make-samples.mjs"
   },

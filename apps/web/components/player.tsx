@@ -2,15 +2,31 @@
 
 import Hls from 'hls.js';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { formatTime, RequestError, startPlayback, Track } from '../lib/api';
+import { formatTime, loadQueue, recordPlay, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
+import * as q from '../lib/queue';
+
+type Repeat = 'off' | 'all' | 'one';
 
 type Player = {
   current: Track | null;
   playing: boolean;
+  queue: q.Queue;
   /** The last track that turned out to have been deleted, so lists can refresh. */
   missingId: string | null;
-  play: (track: Track, queue: Track[]) => void;
-  stop: () => void;
+  /** Play a track; the list it was picked from becomes the queue. */
+  play: (track: Track, list: Track[]) => void;
+  jumpTo: (index: number) => void;
+  playNext: (track: Track) => void;
+  addToQueue: (track: Track) => void;
+  removeFromQueue: (trackId: string) => void;
+  moveInQueue: (from: number, to: number) => void;
+  shuffle: () => void;
+  /** Take a deleted track out of the queue, stopping it if it is playing. */
+  forget: (trackId: string) => void;
+  /** Bring back the queue saved by an earlier session. */
+  restore: () => void;
+  /** Clear everything, for sign-out. */
+  reset: () => void;
 };
 
 const PlayerContext = createContext<Player | null>(null);
@@ -25,19 +41,27 @@ export function usePlayer() {
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const hlsRef = useRef<Hls | null>(null);
-  const queueRef = useRef<Track[]>([]);
+  // The track the audio element holds, which a restored queue does not have yet
+  const loadedRef = useRef<string | null>(null);
   // Counts load requests so that a slow, superseded one is ignored
   const requestRef = useRef(0);
-  const [current, setCurrent] = useState<Track | null>(null);
+  // Seconds actually heard of the current track, for the listening history
+  const heardRef = useRef({ seconds: 0, at: 0, recorded: false });
+  const restoredRef = useRef(false);
+  const [queue, setQueue] = useState(q.emptyQueue);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState('');
   const [missingId, setMissingId] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<Repeat>('off');
+
+  const current = queue.tracks[queue.index] ?? null;
 
   const detach = useCallback(() => {
     hlsRef.current?.destroy();
     hlsRef.current = null;
+    loadedRef.current = null;
     audioRef.current?.removeAttribute('src');
   }, []);
 
@@ -53,7 +77,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       detach();
       // Safari only allows later play() calls if the element is touched during the click
       audio.load();
-      setCurrent(track);
+      loadedRef.current = track.id;
+      // A renewed link continues the same listen
+      if (mayRenew) heardRef.current = { seconds: 0, at: startAt, recorded: false };
       setTime(startAt);
       setDuration(track.durationMs / 1000);
       setError('');
@@ -72,7 +98,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && mayRenew) {
               void load(track, audio.currentTime || startAt, false);
             } else {
-              setError('Playback failed. Press the track again.');
+              loadedRef.current = null;
+              setError('Playback failed. Press play to try again.');
               setPlaying(false);
             }
           });
@@ -85,6 +112,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
       } catch (e) {
         if (request !== requestRef.current) return;
+        loadedRef.current = null;
         if (e instanceof RequestError && e.status === 404) setMissingId(track.id);
         setError(e instanceof Error ? e.message : 'Playback failed');
         setPlaying(false);
@@ -93,45 +121,118 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [detach, start],
   );
 
-  const play = useCallback(
-    (track: Track, queue: Track[]) => {
-      queueRef.current = queue;
-      if (track.id === current?.id && !error) {
-        if (audioRef.current?.paused) start();
-        else audioRef.current?.pause();
-        return;
-      }
-      void load(track);
-    },
-    [current, error, load, start],
-  );
-
-  const stop = useCallback(() => {
+  const halt = useCallback(() => {
     requestRef.current++;
     audioRef.current?.pause();
     detach();
-    setCurrent(null);
     setPlaying(false);
+    setTime(0);
+    setError('');
   }, [detach]);
+
+  const toggle = () => {
+    if (!current) return;
+    if (loadedRef.current !== current.id) void load(current);
+    else if (audioRef.current?.paused) start();
+    else audioRef.current?.pause();
+  };
+
+  const jump = (next: q.Queue) => {
+    setQueue(next);
+    const track = next.tracks[next.index];
+    if (track) void load(track);
+  };
+
+  const step = (offset: number) => {
+    const { tracks, index } = queue;
+    let next = index + offset;
+    if (repeat === 'all' && tracks.length) next = (next + tracks.length) % tracks.length;
+    if (tracks[next]) jump({ tracks, index: next });
+  };
+
+  const ended = () => {
+    if (repeat === 'one' && current) void load(current);
+    else step(1);
+  };
+
+  const forget = (trackId: string) => {
+    if (current?.id === trackId) halt();
+    setQueue((now) => q.remove(now, trackId));
+  };
+
+  const progressed = (seconds: number) => {
+    setTime(seconds);
+    const heard = heardRef.current;
+    const step = seconds - heard.at;
+    heard.at = seconds;
+    // Seeking jumps; only small steps forward are listening
+    if (step > 0 && step < 2) heard.seconds += step;
+    if (!heard.recorded && current && duration && heard.seconds >= Math.min(30, duration / 2)) {
+      heard.recorded = true;
+      recordPlay(current.id).catch(() => undefined);
+    }
+  };
+
+  const restore = useCallback(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    loadQueue()
+      .then((saved) => {
+        // Do not overwrite something the user has started in the meantime
+        setQueue((now) => (now.tracks.length ? now : { tracks: saved.tracks, index: saved.currentIndex }));
+      })
+      .catch(() => (restoredRef.current = false));
+  }, []);
+
+  const reset = useCallback(() => {
+    halt();
+    restoredRef.current = false;
+    setQueue(q.emptyQueue);
+  }, [halt]);
+
+  // Keep the saved copy up to date, once the earlier one has been read
+  const savedAs = queue.tracks.map((t) => t.id).join() + ':' + queue.index;
+  useEffect(() => {
+    if (!restoredRef.current) return;
+    const timer = setTimeout(() => {
+      const ids = savedAs.split(':')[0];
+      saveQueue(ids ? ids.split(',') : [], Number(savedAs.split(':')[1])).catch(() => undefined);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [savedAs]);
 
   useEffect(() => detach, [detach]);
 
-  const step = (offset: number) => {
-    const queue = queueRef.current;
-    const next = queue[queue.findIndex((t) => t.id === current?.id) + offset];
-    if (next) void load(next);
+  const value: Player = {
+    current,
+    playing,
+    queue,
+    missingId,
+    play: (track, list) => {
+      if (track.id === current?.id && loadedRef.current === track.id) toggle();
+      else jump(q.fromList(list, track));
+    },
+    jumpTo: (index) => jump({ ...queue, index }),
+    playNext: (track) => setQueue((now) => q.insert(now, track, 'next')),
+    addToQueue: (track) => setQueue((now) => q.insert(now, track, 'end')),
+    removeFromQueue: forget,
+    moveInQueue: (from, to) => setQueue((now) => q.move(now, from, to)),
+    shuffle: () => setQueue((now) => q.shuffleUpcoming(now)),
+    forget,
+    restore,
+    reset,
   };
 
   return (
-    <PlayerContext.Provider value={{ current, playing, missingId, play, stop }}>
+    <PlayerContext.Provider value={value}>
       {children}
       <audio
         ref={audioRef}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => progressed(e.currentTarget.currentTime)}
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
-        onEnded={() => step(1)}
+        onEnded={ended}
       />
       {current && (
         <div className="player">
@@ -140,14 +241,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             <span>{error || current.artist}</span>
           </div>
           <div className="controls">
+            <button className="quiet" onClick={() => setQueue((now) => q.shuffleUpcoming(now))}>
+              Shuffle
+            </button>
             <button className="quiet" onClick={() => step(-1)} aria-label="Previous track">
               ⏮
             </button>
-            <button onClick={() => play(current, queueRef.current)} aria-label={playing ? 'Pause' : 'Play'}>
+            <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
               {playing ? '⏸' : '▶'}
             </button>
             <button className="quiet" onClick={() => step(1)} aria-label="Next track">
               ⏭
+            </button>
+            <button
+              className="quiet"
+              aria-pressed={repeat !== 'off'}
+              onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}
+            >
+              {repeat === 'off' ? 'Repeat' : repeat === 'all' ? 'Repeat all' : 'Repeat one'}
             </button>
           </div>
           <div className="seek">
@@ -160,6 +271,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               step={0.1}
               value={Math.min(time, duration)}
               onChange={(e) => {
+                if (loadedRef.current !== current.id) return;
                 const value = Number(e.target.value);
                 audioRef.current!.currentTime = value;
                 setTime(value);

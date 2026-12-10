@@ -78,15 +78,28 @@ main.wide { display: block; max-width: 720px; margin: 0 auto; padding-bottom: 18
 .library header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .library ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .library li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 4px 8px;
 }
 .library li[aria-current='true'] { border-color: var(--accent); }
+.library li.played { opacity: 0.55; }
+.library h2 { margin: 0; font-size: 1.1rem; }
+.row { display: flex; align-items: center; gap: 4px; }
+.menu { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 8px; }
+.notice { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.notice:empty { display: none; }
+button.icon { background: transparent; color: var(--text); min-width: 40px; padding-inline: 8px; }
+button.icon:disabled { opacity: 0.3; }
+button.icon[aria-pressed='true'] { color: var(--accent); }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav a { padding: 6px 12px; border-radius: 999px; text-decoration: none; color: var(--muted); }
+nav a[aria-current='page'] { background: var(--surface); color: var(--text); }
+form.inline { display: flex; gap: 8px; }
+.playlist { display: flex; justify-content: space-between; gap: 12px; padding: 10px 8px; text-decoration: none; color: var(--text); }
+.playlist span { color: var(--muted); }
+.title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .actions { display: flex; gap: 8px; }
 button.quiet { background: transparent; color: var(--text); border: 1px solid var(--border); }
 button.track {
@@ -114,7 +127,7 @@ button.track:disabled { opacity: 1; }
   justify-items: center;
 }
 .now { display: grid; text-align: center; }
-.controls { display: flex; gap: 8px; }
-.controls button { min-width: 48px; }
+.controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.controls button { min-width: 48px; padding-inline: 12px; }
 .seek { display: flex; align-items: center; gap: 12px; width: min(560px, 100%); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .seek input { flex: 1; padding: 0; border: 0; accent-color: var(--accent); }

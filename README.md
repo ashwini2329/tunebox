@@ -53,11 +53,18 @@ The API serves the segments itself, standing in for a CDN. Loudness is measured 
 
 Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it before sharing the app.
 
+## Library
+
+- Likes, playlists, listening history and the play queue are stored on the server, so they are there after signing in again.
+- Playlist order uses fractional keys, so moving a track rewrites one row. Every edit names the version it was based on; a stale one gets `409`.
+- A track counts as played after 30 seconds of listening, or half its length if shorter.
+- Playlists are private. Sharing and collaboration are not built.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
 - [x] Phase 1: upload, FFmpeg to HLS, signed URLs, web player
-- [ ] Phase 2: likes, playlists, queue, history
+- [x] Phase 2: likes, playlists, queue, history
 - [ ] Phase 3: search
 - [ ] Phase 4: events, play counts, home feed, radio
 - [ ] Phase 5: control one device from another
