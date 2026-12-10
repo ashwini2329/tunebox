@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { AuthModule } from './auth/auth.module';
+import { HealthController } from './health.controller';
+import { LibraryModule } from './library/library.module';
+import { PlaybackModule } from './playback/playback.module';
+import { PrismaModule } from './prisma.service';
+import { StorageModule } from './storage/storage.service';
+import { TracksModule } from './tracks/tracks.module';
+
+// Modules are the future service boundaries: catalog, playback, library, search...
+@Module({
+  imports: [PrismaModule, StorageModule, AuthModule, TracksModule, PlaybackModule, LibraryModule],
+  controllers: [HealthController],
+})
+export class AppModule {}
