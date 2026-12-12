@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { post } from '../lib/api';
+import { Cover } from './cover';
+import { Logo } from './logo';
 
 export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const router = useRouter();
@@ -26,9 +28,20 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   }
 
   return (
-    <main>
+    <main className="auth">
+      <div className="auth-art" aria-hidden>
+        <div className="mosaic">
+          {['aurora', 'neon', 'sunset', 'tide', 'ember', 'velvet', 'orbit', 'bloom', 'echo'].map((seed) => (
+            <Cover key={seed} seed={seed} />
+          ))}
+        </div>
+        <h2 className="gradient-text">Your sound, in full colour.</h2>
+        <p>Upload, like, build playlists and let the radio find your next favourite track.</p>
+      </div>
+      <div className="auth-panel">
       <div className="card">
-        <h1>{signUp ? 'Create your account' : 'Sign in to Tunebox'}</h1>
+        <Logo />
+        <h1>{signUp ? 'Create your account' : 'Welcome back'}</h1>
         <form onSubmit={submit}>
           {signUp && (
             <label>
@@ -62,6 +75,7 @@ export function AuthForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           {signUp ? 'Already have an account? ' : 'New here? '}
           <Link href={signUp ? '/sign-in' : '/sign-up'}>{signUp ? 'Sign in' : 'Create an account'}</Link>
         </p>
+      </div>
       </div>
     </main>
   );

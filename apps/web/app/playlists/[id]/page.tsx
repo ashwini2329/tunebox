@@ -3,6 +3,8 @@
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from '../../../components/app-shell';
+import { Cover } from '../../../components/cover';
+import { PlayIcon } from '../../../components/icons';
 import { NameForm } from '../../../components/name-form';
 import { usePlayer } from '../../../components/player';
 import { TrackList } from '../../../components/track-list';
@@ -18,7 +20,8 @@ import {
 
 function PlaylistView({ id }: { id: string }) {
   const router = useRouter();
-  const { missingId } = usePlayer();
+  const player = usePlayer();
+  const { missingId } = player;
   const [playlist, setPlaylist] = useState<Playlist | null>(null);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -71,10 +74,16 @@ function PlaylistView({ id }: { id: string }) {
 
   return (
     <>
-      <div className="title-row">
-        <h2>{playlist?.title ?? 'Playlist'}</h2>
+      <div className="playlist-hero">
+        <Cover seed={id} />
+        <div className="hero-text">
+          <p className="notice">Playlist · {items.length} {items.length === 1 ? 'track' : 'tracks'}</p>
+          <h2 className="big gradient-text">{playlist?.title ?? 'Playlist'}</h2>
         {playlist && (
           <div className="actions">
+            <button disabled={!items.length} onClick={() => player.play(items[0].track, items.map((i) => i.track))}>
+              <PlayIcon size={18} /> Play
+            </button>
             <button className="quiet" aria-expanded={renaming} onClick={() => setRenaming(!renaming)}>
               Rename
             </button>
@@ -83,6 +92,7 @@ function PlaylistView({ id }: { id: string }) {
             </button>
           </div>
         )}
+        </div>
       </div>
       {renaming && playlist && (
         <NameForm label="Playlist name" button="Save" initial={playlist.title} onSubmit={rename} />
@@ -92,8 +102,14 @@ function PlaylistView({ id }: { id: string }) {
           {error}
         </p>
       )}
-      {!playlist && !error && <p>Loading…</p>}
-      {playlist && items.length === 0 && <p>Empty so far. Use ⋯ on any track to add it here.</p>}
+      {!playlist && !error && <div className="skeleton" />}
+      {playlist && items.length === 0 && (
+        <div className="empty">
+          <Cover seed={id} />
+          <h3>Empty so far</h3>
+          <p>Open the menu on any track to add it here.</p>
+        </div>
+      )}
       <TrackList
         rows={items.map((item) => ({ key: item.id, track: item.track }))}
         onError={setError}

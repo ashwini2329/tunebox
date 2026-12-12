@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { deleteTrack, listTracks, Track, TrackPage } from '../lib/api';
+import { Cover } from './cover';
 import { usePlayer } from './player';
 import { TrackList } from './track-list';
 
@@ -62,8 +63,14 @@ export function Library() {
           {error}
         </p>
       )}
-      {!page && !error && <p>Loading…</p>}
-      {page?.tracks.length === 0 && <p>No tracks yet. Upload one to start listening.</p>}
+      <h2>Browse everything</h2>
+      {!page && !error && <div className="skeleton" />}
+      {page?.tracks.length === 0 && (
+        <div className="empty">
+          <Cover seed="library" />
+          <p>No tracks yet. Upload one to start listening.</p>
+        </div>
+      )}
       <TrackList
         rows={page?.tracks.map((track) => ({ key: track.id, track })) ?? []}
         onError={setError}

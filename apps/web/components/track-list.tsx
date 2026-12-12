@@ -1,6 +1,6 @@
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { CSSProperties, ReactNode, useState } from 'react';
 import {
   createPlaylist,
   editPlaylist,
@@ -10,8 +10,11 @@ import {
   setLiked,
   Track,
 } from '../lib/api';
+import { Cover } from './cover';
+import { HeartFilledIcon, HeartIcon, MoreIcon, PlayIcon } from './icons';
 import { NameForm } from './name-form';
 import { usePlayer } from './player';
+import { useToast } from './toast';
 
 type Props = {
   rows: { key: string; track: Track }[];
@@ -26,7 +29,8 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
   const player = usePlayer();
   const [open, setOpen] = useState<string | null>(null);
   const [playlists, setPlaylists] = useState<PlaylistSummary[] | null>(null);
-  const [notice, setNotice] = useState('');
+  const toast = useToast();
+  const [popped, setPopped] = useState<string | null>(null);
   // Likes changed here, so the heart updates without reloading the list
   const [likes, setLikes] = useState<Record<string, boolean>>({});
   const playable = rows.map((r) => r.track).filter((t) => t.status === 'PUBLISHED');
@@ -41,7 +45,7 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
     try {
       await work();
       onError('');
-      setNotice(done ?? '');
+      if (done) toast(done);
     } catch (e) {
       onError((e as Error).message);
     }
@@ -49,6 +53,8 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
 
   async function toggleLike(track: Track) {
     const next = !(likes[track.id] ?? track.liked);
+    setPopped(next ? track.id : null);
+    if (next) toast(`Liked “${track.title}”`);
     setLikes((now) => ({ ...now, [track.id]: next }));
     try {
       await setLiked(track.id, next);
@@ -76,19 +82,29 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
 
   return (
     <>
-      <p role="status" className="notice">
-        {notice}
-      </p>
       <ul>
         {rows.map(({ key, track }, index) => {
           const ready = track.status === 'PUBLISHED';
           const liked = likes[track.id] ?? track.liked;
           const isCurrent = player.current?.id === track.id;
           return (
-            <li key={key} aria-current={isCurrent}>
+            <li key={key} className="track-item" aria-current={isCurrent} style={{ '--i': Math.min(index, 14) } as CSSProperties}>
               <div className="row">
                 <button className="track" disabled={!ready} onClick={() => player.play(track, playable)}>
-                  <span aria-hidden>{isCurrent && player.playing ? '⏸' : '▶'}</span>
+                  <span className="thumb">
+                    <Cover seed={track.id} />
+                    <span className="over" aria-hidden>
+                      {isCurrent ? (
+                        <span className={`eq ${player.playing ? '' : 'paused'}`}>
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      ) : (
+                        <PlayIcon size={22} />
+                      )}
+                    </span>
+                  </span>
                   <span className="meta">
                     <strong>{track.title}</strong>
                     <span>
@@ -101,16 +117,16 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
                             : track.artist}
                     </span>
                   </span>
-                  <span>{ready ? formatTime(track.durationMs / 1000) : ''}</span>
+                  <span className="dur">{ready ? formatTime(track.durationMs / 1000) : ''}</span>
                 </button>
                 {ready && (
                   <button
-                    className="icon"
+                    className={`icon heart ${popped === track.id && liked ? 'pop' : ''}`}
                     aria-label={liked ? `Unlike ${track.title}` : `Like ${track.title}`}
                     aria-pressed={liked}
                     onClick={() => toggleLike(track)}
                   >
-                    {liked ? '♥' : '♡'}
+                    {liked ? <HeartFilledIcon size={22} /> : <HeartIcon size={22} />}
                   </button>
                 )}
                 <button
@@ -119,7 +135,7 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
                   aria-expanded={open === key}
                   onClick={() => (open === key ? close() : (setOpen(key), setPlaylists(null)))}
                 >
-                  ⋯
+                  <MoreIcon size={22} />
                 </button>
               </div>
               {open === key && (

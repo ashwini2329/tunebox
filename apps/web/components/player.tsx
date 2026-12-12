@@ -1,9 +1,13 @@
 'use client';
 
 import Hls from 'hls.js';
-import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { createContext, CSSProperties, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { formatTime, getRadio, loadQueue, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
 import { discardPending, flush, report } from '../lib/events';
+import { hueOf } from '../lib/cover';
+import { Cover } from './cover';
+import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RadioIcon, RepeatIcon, ShuffleIcon } from './icons';
 import * as q from '../lib/queue';
 
 type Repeat = 'off' | 'all' | 'one';
@@ -233,6 +237,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => detach, [detach]);
 
+  // The whole page takes its colours from the track that is playing
+  useEffect(() => {
+    document.documentElement.style.setProperty('--hue', String(current ? hueOf(current.id) : 265));
+  }, [current]);
+
   // Events that could not be sent earlier get another try now and then
   useEffect(() => {
     const retry = () => void flush();
@@ -306,49 +315,70 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         onEnded={ended}
       />
       {current && (
-        <div className="player">
-          <div className="now">
-            <strong>{current.title}</strong>
-            <span>{error || (radio ? `${current.artist} · Radio` : current.artist)}</span>
+        <div className="player" role="region" aria-label="Player">
+          <div className="now-left">
+            <span className={`vinyl ${playing ? 'spinning' : ''}`}>
+              <Cover seed={current.id} />
+            </span>
+            <div className="now">
+              <strong>{current.title}</strong>
+              <span>{error || (radio ? `${current.artist} · Radio` : current.artist)}</span>
+            </div>
           </div>
-          <div className="controls">
-            <button className="quiet" onClick={() => setQueue((now) => q.shuffleUpcoming(now))}>
-              Shuffle
-            </button>
-            <button className="quiet" onClick={() => step(-1)} aria-label="Previous track">
-              ⏮
-            </button>
-            <button onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
-              {playing ? '⏸' : '▶'}
-            </button>
-            <button className="quiet" onClick={() => step(1)} aria-label="Next track">
-              ⏭
-            </button>
-            <button
-              className="quiet"
-              aria-pressed={repeat !== 'off'}
-              onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}
-            >
-              {repeat === 'off' ? 'Repeat' : repeat === 'all' ? 'Repeat all' : 'Repeat one'}
-            </button>
+          <div className="controls-col">
+            <div className="controls">
+              <button className="icon" onClick={() => setQueue((now) => q.shuffleUpcoming(now))} aria-label="Shuffle what is next">
+                <ShuffleIcon size={20} />
+              </button>
+              <button className="icon" onClick={() => step(-1)} aria-label="Previous track">
+                <PrevIcon size={24} />
+              </button>
+              <button className="main" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
+                {playing ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
+              </button>
+              <button className="icon" onClick={() => step(1)} aria-label="Next track">
+                <NextIcon size={24} />
+              </button>
+              <button
+                className="icon"
+                style={{ position: 'relative' }}
+                aria-pressed={repeat !== 'off'}
+                aria-label={repeat === 'off' ? 'Repeat off' : repeat === 'all' ? 'Repeat all' : 'Repeat one'}
+                onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}
+              >
+                <RepeatIcon size={20} />
+                {repeat === 'one' && <span className="badge">1</span>}
+              </button>
+            </div>
+            <div className="seek">
+              <span>{formatTime(time)}</span>
+              <input
+                type="range"
+                aria-label="Seek"
+                min={0}
+                max={duration || 0}
+                step={0.1}
+                value={Math.min(time, duration)}
+                style={{ '--pct': `${duration ? (Math.min(time, duration) / duration) * 100 : 0}%` } as CSSProperties}
+                onChange={(e) => {
+                  if (loadedRef.current !== current.id) return;
+                  const value = Number(e.target.value);
+                  audioRef.current!.currentTime = value;
+                  setTime(value);
+                }}
+              />
+              <span>{formatTime(duration)}</span>
+            </div>
           </div>
-          <div className="seek">
-            <span>{formatTime(time)}</span>
-            <input
-              type="range"
-              aria-label="Seek"
-              min={0}
-              max={duration || 0}
-              step={0.1}
-              value={Math.min(time, duration)}
-              onChange={(e) => {
-                if (loadedRef.current !== current.id) return;
-                const value = Number(e.target.value);
-                audioRef.current!.currentTime = value;
-                setTime(value);
-              }}
-            />
-            <span>{formatTime(duration)}</span>
+          <div className="right-col">
+            {radio && (
+              <button className="icon" aria-pressed="true" aria-label="Stop radio" title="Radio is on. Click to stop" onClick={() => { radioSeedRef.current = null; setRadio(false); }}>
+                <RadioIcon size={22} />
+              </button>
+            )}
+            <Link className="icon button-link" href="/queue" aria-label="Open the queue" title="Queue">
+              <QueueIcon size={22} />
+            </Link>
           </div>
         </div>
       )}

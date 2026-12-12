@@ -5,16 +5,20 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { currentUser, post, User } from '../lib/api';
 import { flush } from '../lib/events';
+import { Cover } from './cover';
+import { DiscIcon, HeartIcon, HomeIcon, ListIcon, QueueIcon, ClockIcon, SignOutIcon, UploadIcon } from './icons';
+import { Logo } from './logo';
 import { usePlayer } from './player';
 import { SearchBox } from './search-box';
 
 const PAGES = [
-  { href: '/', label: 'Home' },
-  { href: '/tracks', label: 'All tracks' },
-  { href: '/liked', label: 'Liked' },
-  { href: '/playlists', label: 'Playlists' },
-  { href: '/history', label: 'Recently played' },
-  { href: '/queue', label: 'Queue' },
+  { href: '/', label: 'Home', icon: HomeIcon, className: undefined },
+  { href: '/tracks', label: 'Browse', icon: DiscIcon, className: 'extra' },
+  { href: '/liked', label: 'Liked', icon: HeartIcon, className: undefined },
+  { href: '/playlists', label: 'Playlists', icon: ListIcon, className: undefined },
+  { href: '/history', label: 'History', icon: ClockIcon, className: 'extra' },
+  { href: '/queue', label: 'Queue', icon: QueueIcon, className: undefined },
+  { href: '/upload', label: 'Upload', icon: UploadIcon, className: 'mobile-only' },
 ];
 
 /** Header and navigation for signed-in pages. `signedOut` replaces them for visitors. */
@@ -56,45 +60,61 @@ export function AppShell({ children, signedOut }: { children: ReactNode; signedO
   if (user === null && signedOut) return signedOut;
 
   return (
-    <main className="wide">
-      <div className="library">
-        <header>
-          <div>
-            <h1>Tunebox</h1>
-            {user && <p>Signed in as {user.displayName}</p>}
-          </div>
-          {user && (
-            <div className="actions">
-              <Link className="button" href="/upload">
-                Upload
-              </Link>
-              <button className="quiet" onClick={signOut}>
-                Sign out
-              </button>
-            </div>
-          )}
-        </header>
-        {user && <SearchBox />}
-        {user && (
-          <nav>
-            {PAGES.map((page) => (
-              <Link
-                key={page.href}
-                href={page.href}
-                aria-current={(page.href === '/' ? pathname === '/' : pathname.startsWith(page.href)) ? 'page' : undefined}
-              >
-                {page.label}
-              </Link>
-            ))}
+    <div className="app">
+      {user && (
+        <aside className="sidebar">
+          <Logo />
+          <nav aria-label="Main">
+            {PAGES.map((page) => {
+              const Icon = page.icon;
+              return (
+                <Link
+                  key={page.href}
+                  href={page.href}
+                  className={page.className}
+                  aria-current={(page.href === '/' ? pathname === '/' : pathname.startsWith(page.href)) ? 'page' : undefined}
+                >
+                  <Icon />
+                  {page.label}
+                </Link>
+              );
+            })}
           </nav>
+          <Link className="button upload" href="/upload">
+            <UploadIcon size={18} />
+            Upload a track
+          </Link>
+          <div className="who">
+            <Cover seed={user.displayName} className="avatar" />
+            <div>
+              <strong>{user.displayName}</strong>
+              <span className="notice">Listener</span>
+            </div>
+            <button className="icon" onClick={signOut} aria-label="Sign out" title="Sign out">
+              <SignOutIcon size={20} />
+            </button>
+          </div>
+        </aside>
+      )}
+      <main className="content">
+        {user && (
+          <div className="topbar">
+            <Logo />
+            <SearchBox />
+            <button className="icon signout-mobile" onClick={signOut} aria-label="Sign out">
+              <SignOutIcon size={20} />
+            </button>
+          </div>
         )}
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        {user ? children : !error && <p>Loading…</p>}
-      </div>
-    </main>
+        <div className="page">
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          {user ? children : !error && <div className="skeleton" aria-label="Loading" />}
+        </div>
+      </main>
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { Track } from '../lib/api';
+import { Cover } from './cover';
 import { usePlayer } from './player';
 import { TrackList } from './track-list';
 
@@ -31,8 +32,13 @@ export function SavedTracks({ heading, empty, fetch }: { heading: string; empty:
           {error}
         </p>
       )}
-      {!tracks && !error && <p>Loading…</p>}
-      {tracks?.length === 0 && <p>{empty}</p>}
+      {!tracks && !error && <div className="skeleton" />}
+      {tracks?.length === 0 && (
+        <div className="empty">
+          <Cover seed={heading} />
+          <p>{empty}</p>
+        </div>
+      )}
       <TrackList
         rows={tracks?.map((track) => ({ key: track.id, track })) ?? []}
         onError={setError}

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { Cover } from '../../components/cover';
 import { AppShell } from '../../components/app-shell';
 import { usePlayer } from '../../components/player';
 import { TrackList } from '../../components/track-list';
@@ -60,8 +61,14 @@ function Results() {
           {error}
         </p>
       )}
-      {q.length >= 2 && !results && !error && <p>Searching…</p>}
-      {empty && <p>Nothing found for “{q}”. Try fewer or different words.</p>}
+      {q.length >= 2 && !results && !error && <div className="skeleton" />}
+      {empty && (
+        <div className="empty">
+          <Cover seed={q} />
+          <h3>Nothing found for “{q}”</h3>
+          <p>Try fewer or different words.</p>
+        </div>
+      )}
 
       {!!results?.tracks.length && (
         <>
@@ -76,6 +83,7 @@ function Results() {
             {results.artists.map((a) => (
               <li key={a.id}>
                 <Link className="playlist" href={`/artists/${a.id}`}>
+                  <Cover seed={a.id} className="round" />
                   <strong>{a.name}</strong>
                   <span>
                     {a.trackCount} {a.trackCount === 1 ? 'track' : 'tracks'}
@@ -93,6 +101,7 @@ function Results() {
             {results.playlists.map((p) => (
               <li key={p.id}>
                 <Link className="playlist" href={`/playlists/${p.id}`}>
+                  <Cover seed={p.id} />
                   <strong>{p.title}</strong>
                   <span>
                     {p.trackCount} {p.trackCount === 1 ? 'track' : 'tracks'}

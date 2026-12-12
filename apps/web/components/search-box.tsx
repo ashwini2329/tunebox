@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { suggest } from '../lib/api';
+import { SearchIcon } from './icons';
 
 /** The search field in the header. Typing offers completions; Enter opens the results. */
 export function SearchBox() {
@@ -37,21 +38,23 @@ export function SearchBox() {
 
   return (
     <form role="search" className="inline" onSubmit={submit}>
-      <input
-        type="search"
-        aria-label="Search"
-        placeholder="Search tracks, artists and playlists"
-        list="search-suggestions"
-        value={text}
-        maxLength={100}
-        onChange={(e) => setText(e.target.value)}
-      />
+      <div className="search-field">
+        <SearchIcon size={20} />
+        <input
+          type="search"
+          aria-label="Search"
+          placeholder="Search tracks, artists and playlists"
+          list="search-suggestions"
+          value={text}
+          maxLength={100}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
       <datalist id="search-suggestions">
         {suggestions.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
-      <button>Search</button>
     </form>
   );
 }

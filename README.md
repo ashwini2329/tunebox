@@ -68,6 +68,13 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - Results cover tracks, artists and your own playlists, with a filter for each. The search box suggests completions as you type.
 - Not built: personal ranking, pagination of results, or a separate search engine. The design's OpenSearch would replace this at a much larger catalog.
 
+## Look and feel
+
+- A dark stage with an aurora background whose colour follows the track that is playing.
+- Every track, playlist and artist gets generated cover art from its ID (six patterns, all in the same code), so nothing needs image files and the same item always looks the same.
+- Album cards lean towards the pointer, the playing track shows an equalizer, the player has a spinning vinyl, and likes pop with a toast.
+- A sidebar on desktop becomes a bottom tab bar and a compact player on phones. Motion is switched off for people who ask for reduced motion.
+
 ## Events, play counts, home feed and radio
 
 - The player reports a **play** after 30 seconds of listening (half of a track shorter than a minute) and a **skip** when you move on before that. Each event has an ID made up by the browser, and unsent ones wait in local storage, so a retry cannot count twice.
