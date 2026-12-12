@@ -159,6 +159,23 @@ flowchart LR
 
 Segments come from MinIO without touching PostgreSQL, which is why starting a track stays cheap. The home feed is the heaviest read because it runs several ranking queries; caching it per user for a minute would be the first fix.
 
+## Record a demo
+
+A two-minute recording shows most of the app. You need the API, worker and web app running and the demo data loaded (`npm run samples`, then `npm run seed`).
+
+1. Open two browser windows side by side at `http://localhost:3100`. Each tab counts as its own device. Use a window of about 1280 by 800 so the sidebar shows.
+2. In both, sign in as `demo@example.com` with `correct-horse-battery`. Turn off notifications and close other tabs.
+3. Start the recording (macOS: Shift-Command-5, choose a region, then Record). Aim for under two minutes.
+4. **Home (20 s):** show the aurora and the shelves, then play a track from "Made for you". The background colour follows the track.
+5. **Search (15 s):** type a misspelling, such as `nigth`, and show the suggestions and the filters.
+6. **Library (20 s):** like a track, add it to a playlist, drag it to a new position, and open Queue.
+7. **Radio (10 s):** open a track's menu and choose "Start radio". The queue fills and keeps going.
+8. **Two devices (40 s):** with music playing in window A, open the device button in window B. Pause and skip from B and watch A react. Then pick B in A's device list, and show playback moving over at the same position while A pauses.
+9. Stop the recording. Trim the start and end, and export as MP4 or a GIF under 10 MB for the repository page.
+10. Pause the music before you close the windows.
+
+Put the file in `docs/` and link it from the top of this README.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
