@@ -139,7 +139,9 @@ describe('library and playlists', () => {
   });
 
   it('lists each recently played track once', async () => {
-    for (const id of [ids[0], ids[1], ids[0]]) await as(alice).post('/me/history', { trackId: id }).expect(204);
+    // The events pipeline writes these rows; here they are put in place directly
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: 'alice@example.com' } });
+    for (const trackId of [ids[0], ids[1], ids[0]]) await prisma.playHistory.create({ data: { userId: user.id, trackId } });
     expect(titles((await as(alice).get('/me/history')).body.tracks)).toEqual(['One', 'Two']);
     expect((await as(bob).get('/me/history')).body.tracks).toEqual([]);
   });

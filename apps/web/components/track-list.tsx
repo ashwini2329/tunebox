@@ -96,7 +96,9 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
                         ? 'Processing…'
                         : track.status === 'FAILED'
                           ? `Failed: ${track.failureReason}`
-                          : track.artist}
+                          : track.plays
+                            ? `${track.artist} · ${track.plays} ${track.plays === 1 ? 'play' : 'plays'}`
+                            : track.artist}
                     </span>
                   </span>
                   <span>{ready ? formatTime(track.durationMs / 1000) : ''}</span>
@@ -155,6 +157,9 @@ export function TrackList({ rows, actions, onLiked, onError }: Props) {
                             onClick={() => run(async () => player.addToQueue(track), 'Added to queue')}
                           >
                             Add to queue
+                          </button>
+                          <button className="quiet" onClick={() => run(async () => player.startRadio(track), 'Radio started')}>
+                            Start radio
                           </button>
                           <button className="quiet" onClick={choosePlaylist}>
                             Add to playlist…

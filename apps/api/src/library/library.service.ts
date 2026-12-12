@@ -56,11 +56,6 @@ export class LibraryService {
     return publishedByIds(this.prisma, userId, rows.map((r) => r.trackId));
   }
 
-  async recordPlay(userId: string, trackId: string) {
-    await this.requirePublished(trackId);
-    await this.prisma.playHistory.create({ data: { userId, trackId } });
-  }
-
   async queue(userId: string) {
     const saved = await this.prisma.playbackQueue.findUnique({ where: { userId } });
     if (!saved) return { tracks: [], currentIndex: 0 };

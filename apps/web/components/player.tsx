@@ -2,7 +2,8 @@
 
 import Hls from 'hls.js';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { formatTime, loadQueue, recordPlay, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
+import { formatTime, getRadio, loadQueue, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
+import { discardPending, flush, report } from '../lib/events';
 import * as q from '../lib/queue';
 
 type Repeat = 'off' | 'all' | 'one';
@@ -11,6 +12,8 @@ type Player = {
   current: Track | null;
   playing: boolean;
   queue: q.Queue;
+  /** Whether the queue is being topped up from a radio. */
+  radio: boolean;
   /** The last track that turned out to have been deleted, so lists can refresh. */
   missingId: string | null;
   /** Play a track; the list it was picked from becomes the queue. */
@@ -21,6 +24,8 @@ type Player = {
   removeFromQueue: (trackId: string) => void;
   moveInQueue: (from: number, to: number) => void;
   shuffle: () => void;
+  startRadio: (track: Track) => void;
+  stopRadio: () => void;
   /** Take a deleted track out of the queue, stopping it if it is playing. */
   forget: (trackId: string) => void;
   /** Bring back the queue saved by an earlier session. */
@@ -46,7 +51,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Counts load requests so that a slow, superseded one is ignored
   const requestRef = useRef(0);
   // Seconds actually heard of the current track, for the listening history
-  const heardRef = useRef({ seconds: 0, at: 0, recorded: false });
+  const heardRef = useRef<{ trackId: string | null; seconds: number; at: number; recorded: boolean }>({
+    trackId: null,
+    seconds: 0,
+    at: 0,
+    recorded: false,
+  });
+  // The track a radio was started from, which keeps its picks coherent
+  const radioSeedRef = useRef<string | null>(null);
+  const refillingRef = useRef(false);
   const restoredRef = useRef(false);
   const [queue, setQueue] = useState(q.emptyQueue);
   const [playing, setPlaying] = useState(false);
@@ -55,6 +68,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [missingId, setMissingId] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Repeat>('off');
+  const [radio, setRadio] = useState(false);
 
   const current = queue.tracks[queue.index] ?? null;
 
@@ -70,6 +84,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audioRef.current?.play().catch(() => setPlaying(false));
   }, []);
 
+  /** Called when the listener moves on: a track left before it counted is reported as a skip. */
+  const finishListen = useCallback(() => {
+    const heard = heardRef.current;
+    if (heard.trackId && !heard.recorded && heard.seconds >= 1) {
+      report({ type: 'skip', trackId: heard.trackId, msPlayed: Math.round(heard.seconds * 1000) });
+    }
+    heardRef.current = { trackId: null, seconds: 0, at: 0, recorded: false };
+  }, []);
+
   const load = useCallback(
     async (track: Track, startAt = 0, mayRenew = true) => {
       const request = ++requestRef.current;
@@ -79,7 +102,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.load();
       loadedRef.current = track.id;
       // A renewed link continues the same listen
-      if (mayRenew) heardRef.current = { seconds: 0, at: startAt, recorded: false };
+      if (mayRenew) {
+        finishListen();
+        heardRef.current = { trackId: track.id, seconds: 0, at: startAt, recorded: false };
+      }
       setTime(startAt);
       setDuration(track.durationMs / 1000);
       setError('');
@@ -118,17 +144,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setPlaying(false);
       }
     },
-    [detach, start],
+    [detach, start, finishListen],
   );
 
   const halt = useCallback(() => {
+    finishListen();
     requestRef.current++;
     audioRef.current?.pause();
     detach();
     setPlaying(false);
     setTime(0);
     setError('');
-  }, [detach]);
+  }, [detach, finishListen]);
 
   const toggle = () => {
     if (!current) return;
@@ -169,7 +196,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (step > 0 && step < 2) heard.seconds += step;
     if (!heard.recorded && current && duration && heard.seconds >= Math.min(30, duration / 2)) {
       heard.recorded = true;
-      recordPlay(current.id).catch(() => undefined);
+      report({ type: 'play', trackId: current.id, msPlayed: Math.round(heard.seconds * 1000) });
     }
   };
 
@@ -186,6 +213,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => {
     halt();
+    discardPending();
+    radioSeedRef.current = null;
+    setRadio(false);
     restoredRef.current = false;
     setQueue(q.emptyQueue);
   }, [halt]);
@@ -203,14 +233,55 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => detach, [detach]);
 
+  // Events that could not be sent earlier get another try now and then
+  useEffect(() => {
+    const retry = () => void flush();
+    const timer = setInterval(retry, 30_000);
+    window.addEventListener('online', retry);
+    window.addEventListener('pagehide', retry);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('online', retry);
+      window.removeEventListener('pagehide', retry);
+    };
+  }, []);
+
+  // A radio keeps a few tracks ahead of the listener
+  const upcoming = queue.tracks.length - queue.index - 1;
+  useEffect(() => {
+    const seed = radioSeedRef.current;
+    if (!radio || !seed || upcoming >= 3 || refillingRef.current) return;
+    refillingRef.current = true;
+    getRadio(seed, queue.tracks.map((t) => t.id))
+      .then((more) => setQueue((now) => more.reduce((next, track) => q.insert(next, track, 'end'), now)))
+      .catch(() => undefined)
+      .finally(() => (refillingRef.current = false));
+  }, [radio, upcoming, queue]);
+
   const value: Player = {
     current,
     playing,
     queue,
     missingId,
+    radio,
     play: (track, list) => {
-      if (track.id === current?.id && loadedRef.current === track.id) toggle();
-      else jump(q.fromList(list, track));
+      if (track.id === current?.id && loadedRef.current === track.id) {
+        toggle();
+        return;
+      }
+      // Picking from a list leaves any radio
+      radioSeedRef.current = null;
+      setRadio(false);
+      jump(q.fromList(list, track));
+    },
+    startRadio: (track) => {
+      radioSeedRef.current = track.id;
+      setRadio(true);
+      jump({ tracks: [track], index: 0 });
+    },
+    stopRadio: () => {
+      radioSeedRef.current = null;
+      setRadio(false);
     },
     jumpTo: (index) => jump({ ...queue, index }),
     playNext: (track) => setQueue((now) => q.insert(now, track, 'next')),
@@ -238,7 +309,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         <div className="player">
           <div className="now">
             <strong>{current.title}</strong>
-            <span>{error || current.artist}</span>
+            <span>{error || (radio ? `${current.artist} · Radio` : current.artist)}</span>
           </div>
           <div className="controls">
             <button className="quiet" onClick={() => setQueue((now) => q.shuffleUpcoming(now))}>

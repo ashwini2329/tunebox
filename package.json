@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test -w api && npm test -w web",
     "build": "npm run build --workspaces",
-    "samples": "node scripts/make-samples.mjs"
+    "samples": "node scripts/make-samples.mjs",
+    "seed": "node scripts/seed.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

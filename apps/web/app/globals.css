@@ -133,3 +133,4 @@ button.track:disabled { opacity: 1; }
 .seek input { flex: 1; padding: 0; border: 0; accent-color: var(--accent); }
 form[role='search'] input { flex: 1; }
 .library h3 { margin: 8px 0 0; font-size: 0.95rem; color: var(--muted); }
+.library section { display: grid; gap: 8px; }

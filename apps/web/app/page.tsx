@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { AppShell } from '../components/app-shell';
-import { Library } from '../components/library';
+import { Home } from '../components/home';
 
 const welcome = (
   <main>
@@ -22,7 +22,7 @@ const welcome = (
 export default function HomePage() {
   return (
     <AppShell signedOut={welcome}>
-      <Library />
+      <Home />
     </AppShell>
   );
 }

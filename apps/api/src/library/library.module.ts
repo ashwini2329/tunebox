@@ -9,5 +9,6 @@ import { PlaylistsService } from './playlists.service';
   imports: [AuthModule],
   controllers: [LibraryController, PlaylistsController],
   providers: [LibraryService, PlaylistsService],
+  exports: [LibraryService],
 })
 export class LibraryModule {}

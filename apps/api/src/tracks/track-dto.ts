@@ -13,6 +13,9 @@ export async function toDtos(prisma: PrismaService, userId: string, rows: TrackR
     select: { itemId: true },
   });
   const liked = new Set(likes.map((l) => l.itemId));
+  const stats = new Map(
+    (await prisma.trackStats.findMany({ where: { trackId: { in: rows.map((t) => t.id) } } })).map((s) => [s.trackId, s.plays]),
+  );
   return rows.map((track) => ({
     id: track.id,
     title: track.title,
@@ -23,6 +26,7 @@ export async function toDtos(prisma: PrismaService, userId: string, rows: TrackR
     failureReason: track.failureReason,
     mine: track.uploaderId === userId,
     liked: liked.has(track.id),
+    plays: stats.get(track.id) ?? 0,
   }));
 }
 

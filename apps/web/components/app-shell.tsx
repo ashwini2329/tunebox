@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { currentUser, post, User } from '../lib/api';
+import { flush } from '../lib/events';
 import { usePlayer } from './player';
 import { SearchBox } from './search-box';
 
 const PAGES = [
-  { href: '/', label: 'All tracks' },
+  { href: '/', label: 'Home' },
+  { href: '/tracks', label: 'All tracks' },
   { href: '/liked', label: 'Liked' },
   { href: '/playlists', label: 'Playlists' },
   { href: '/history', label: 'Recently played' },
@@ -40,6 +42,8 @@ export function AppShell({ children, signedOut }: { children: ReactNode; signedO
 
   async function signOut() {
     try {
+      // Listens that are still waiting belong to this account
+      await flush();
       await post('/auth/logout');
       reset();
       setUser(null);

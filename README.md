@@ -25,7 +25,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 
 Tests use a separate `tunebox_test` database and `tunebox-test` bucket, created on first run. They need the containers running.
 
-`npm run samples` writes three original one-minute tracks to `samples/` for trying out uploads.
+`npm run samples` writes twelve original 45-second tracks by four made-up artists to `samples/`. With the API and worker running, `npm run seed` uploads them as `demo@example.com` (password `correct-horse-battery`), which gives the home feed something to work with.
 
 ## Layout
 
@@ -68,13 +68,21 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - Results cover tracks, artists and your own playlists, with a filter for each. The search box suggests completions as you type.
 - Not built: personal ranking, pagination of results, or a separate search engine. The design's OpenSearch would replace this at a much larger catalog.
 
+## Events, play counts, home feed and radio
+
+- The player reports a **play** after 30 seconds of listening (half of a track shorter than a minute) and a **skip** when you move on before that. Each event has an ID made up by the browser, and unsent ones wait in local storage, so a retry cannot count twice.
+- The API stores the event and an outbox row in one transaction. The worker's relay moves outbox rows to a Redis queue, and consumers update listening history and play counts. Each consumer records which events it has handled, so a repeat delivery does nothing. Events that keep failing stay in the queue for inspection.
+- Home shows what you played recently, tracks made for you, what is trending this week and new uploads. "Made for you" comes from the artists you play and like, tracks that share playlists with them, and what is popular. It leaves out tracks you heard today, ranks down what you skip, and allows at most two tracks per artist.
+- Radio ("Start radio" in a track's menu) fills the queue from one track: same artist, shared playlists, your taste and a few random picks. It tops itself up as you listen and never ends.
+- Not built: a real fraud check (the API only checks that an event is plausible), country-based charts, and per-user listening features beyond these.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
 - [x] Phase 1: upload, FFmpeg to HLS, signed URLs, web player
 - [x] Phase 2: likes, playlists, queue, history
 - [x] Phase 3: search
-- [ ] Phase 4: events, play counts, home feed, radio
+- [x] Phase 4: events, play counts, home feed, radio
 - [ ] Phase 5: control one device from another
 
 Audio used here must be your own, public domain or suitably licensed.

@@ -10,6 +10,14 @@ function Queue() {
   return (
     <>
       <h2>Queue</h2>
+      {player.radio && (
+        <p className="notice" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          Radio is on and keeps adding tracks.
+          <button className="quiet" onClick={player.stopRadio}>
+            Stop radio
+          </button>
+        </p>
+      )}
       {tracks.length === 0 && <p>The queue is empty. Play something, or use ⋯ on a track.</p>}
       {tracks.length > index + 2 && (
         <button className="quiet" onClick={player.shuffle}>

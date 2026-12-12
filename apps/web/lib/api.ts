@@ -10,6 +10,7 @@ export type Track = {
   failureReason: string | null;
   mine: boolean;
   liked: boolean;
+  plays: number;
 };
 
 export type PlaylistSummary = { id: string; title: string; version: number; trackCount: number };
@@ -94,8 +95,6 @@ export const setLiked = (id: string, liked: boolean) =>
 
 export const recentTracks = () => api<{ tracks: Track[] }>('/me/history').then((r) => r.tracks);
 
-export const recordPlay = (trackId: string) => api('/me/history', json({ trackId }));
-
 export const loadQueue = () => api<{ tracks: Track[]; currentIndex: number }>('/me/queue');
 
 export const saveQueue = (trackIds: string[], currentIndex: number) =>
@@ -130,6 +129,14 @@ export const suggest = (q: string) =>
 
 export const getArtist = (id: string) =>
   api<{ artist: { id: string; name: string }; tracks: Track[] }>(`/artists/${id}`);
+
+export type HomeSection = { id: string; title: string; tracks: Track[] };
+
+export const getHome = () => api<{ sections: HomeSection[] }>('/home').then((r) => r.sections);
+
+/** More tracks for a radio started from `seed`, leaving out what is already queued. */
+export const getRadio = (seed: string, exclude: string[]) =>
+  api<{ tracks: Track[] }>(`/radio?seed=${seed}&exclude=${exclude.slice(-200).join(',')}`).then((r) => r.tracks);
 
 export const formatTime = (seconds: number) => {
   const whole = Math.max(0, Math.floor(seconds || 0));

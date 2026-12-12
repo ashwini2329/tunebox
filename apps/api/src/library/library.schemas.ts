@@ -2,8 +2,6 @@ import { z } from 'zod';
 
 export const MAX_QUEUE = 500;
 
-export const playSchema = z.object({ trackId: z.uuid() });
-
 export const queueSchema = z.object({
   trackIds: z.array(z.uuid()).max(MAX_QUEUE),
   currentIndex: z.int().min(0),

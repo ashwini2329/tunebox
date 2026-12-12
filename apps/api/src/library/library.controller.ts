@@ -1,7 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Put, Req, UseGuards } from '@nestjs/common';
 import { AuthedRequest, AuthGuard } from '../auth/auth.guard';
 import { ZodPipe } from '../common/zod.pipe';
-import { playSchema, QueueInput, queueSchema } from './library.schemas';
+import { QueueInput, queueSchema } from './library.schemas';
 import { LibraryService } from './library.service';
 
 @Controller('me')
@@ -29,12 +29,6 @@ export class LibraryController {
   @Get('history')
   async history(@Req() req: AuthedRequest) {
     return { tracks: await this.library.recent(req.userId) };
-  }
-
-  @Post('history')
-  @HttpCode(204)
-  async played(@Req() req: AuthedRequest, @Body(new ZodPipe(playSchema)) body: { trackId: string }) {
-    await this.library.recordPlay(req.userId, body.trackId);
   }
 
   @Get('queue')
