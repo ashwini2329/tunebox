@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ReactNode, useEffect, useState } from 'react';
 import { currentUser, post, User } from '../lib/api';
 import { usePlayer } from './player';
+import { SearchBox } from './search-box';
 
 const PAGES = [
   { href: '/', label: 'All tracks' },
@@ -69,6 +70,7 @@ export function AppShell({ children, signedOut }: { children: ReactNode; signedO
             </div>
           )}
         </header>
+        {user && <SearchBox />}
         {user && (
           <nav>
             {PAGES.map((page) => (

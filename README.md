@@ -60,12 +60,20 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - A track counts as played after 30 seconds of listening, or half its length if shorter.
 - Playlists are private. Sharing and collaboration are not built.
 
+## How search works
+
+- PostgreSQL does the matching with the `pg_trgm` extension: trigram indexes on track titles, artist names and playlist titles.
+- A query matches text that contains it, text that is close to it (small misspellings), and text with two neighbouring letters swapped, which short words need.
+- Exact text, then prefixes, then substrings rank above fuzzy matches.
+- Results cover tracks, artists and your own playlists, with a filter for each. The search box suggests completions as you type.
+- Not built: personal ranking, pagination of results, or a separate search engine. The design's OpenSearch would replace this at a much larger catalog.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
 - [x] Phase 1: upload, FFmpeg to HLS, signed URLs, web player
 - [x] Phase 2: likes, playlists, queue, history
-- [ ] Phase 3: search
+- [x] Phase 3: search
 - [ ] Phase 4: events, play counts, home feed, radio
 - [ ] Phase 5: control one device from another
 

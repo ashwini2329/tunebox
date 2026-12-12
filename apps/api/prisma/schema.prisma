@@ -82,6 +82,8 @@ model Artist {
 
   tracks TrackArtist[]
 
+  // Trigram indexes make typo-tolerant and substring search fast
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("artists")
 }
 
@@ -123,6 +125,7 @@ model Track {
 
   @@index([albumId])
   @@index([uploaderId])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("tracks")
 }
 
@@ -181,6 +184,7 @@ model Playlist {
   items PlaylistItem[]
 
   @@index([ownerId])
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("playlists")
 }
 

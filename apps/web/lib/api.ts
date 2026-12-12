@@ -115,6 +115,22 @@ export const deletePlaylist = (id: string) => api(`/playlists/${id}`, { method: 
 export const editPlaylist = (id: string, version: number, edit: PlaylistEdit) =>
   api<{ playlist: Playlist }>(`/playlists/${id}/items`, json({ ...edit, version }, 'PATCH')).then((r) => r.playlist);
 
+export type SearchType = 'tracks' | 'artists' | 'playlists';
+export type SearchResults = {
+  tracks: Track[];
+  artists: { id: string; name: string; trackCount: number }[];
+  playlists: { id: string; title: string; trackCount: number }[];
+};
+
+export const search = (q: string, types: SearchType[]) =>
+  api<SearchResults>(`/search?q=${encodeURIComponent(q)}&types=${types.join(',')}`);
+
+export const suggest = (q: string) =>
+  api<{ suggestions: string[] }>(`/search/suggest?q=${encodeURIComponent(q)}`).then((r) => r.suggestions);
+
+export const getArtist = (id: string) =>
+  api<{ artist: { id: string; name: string }; tracks: Track[] }>(`/artists/${id}`);
+
 export const formatTime = (seconds: number) => {
   const whole = Math.max(0, Math.floor(seconds || 0));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;

@@ -131,3 +131,5 @@ button.track:disabled { opacity: 1; }
 .controls button { min-width: 48px; padding-inline: 12px; }
 .seek { display: flex; align-items: center; gap: 12px; width: min(560px, 100%); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .seek input { flex: 1; padding: 0; border: 0; accent-color: var(--accent); }
+form[role='search'] input { flex: 1; }
+.library h3 { margin: 8px 0 0; font-size: 0.95rem; color: var(--muted); }
