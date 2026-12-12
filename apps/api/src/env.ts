@@ -20,6 +20,11 @@ const schema = z.object({
     .string()
     .default('')
     .transform((v) => v.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)),
+  // Sites allowed to open the device WebSocket (browsers send the page's origin)
+  WEB_ORIGINS: z
+    .string()
+    .default('http://localhost:3100,http://127.0.0.1:3100')
+    .transform((v) => v.split(',').map((o) => o.trim()).filter(Boolean)),
   COOKIE_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 
