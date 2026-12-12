@@ -2,7 +2,7 @@
 // Needs JAMENDO_CLIENT_ID in .env (free, from devportal.jamendo.com), the API and the worker running.
 // For personal use: many of these tracks are non-commercial (CC BY-NC...), so do not publish the audio.
 //
-//   node --env-file=.env scripts/fetch-songs.mjs [--per-genre 5]
+//   node --env-file=.env scripts/fetch-songs.mjs [--per-genre 5] [--hindi]
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { openAsBlob } from 'node:fs';
 
@@ -11,10 +11,14 @@ if (!clientId) throw new Error('Set JAMENDO_CLIENT_ID in .env (free key: devport
 const i = process.argv.indexOf('--per-genre');
 const perGenre = i > 0 ? Number(process.argv[i + 1]) : 5;
 
+const hindi = process.argv.includes('--hindi');
 const API = process.env.API_URL ?? 'http://localhost:4100/api/v1';
 const email = process.env.SEED_EMAIL ?? 'demo@example.com';
 const password = process.env.SEED_PASSWORD ?? 'correct-horse-battery';
-const GENRES = ['pop', 'rock', 'electronic', 'hiphop', 'jazz', 'classical', 'lounge', 'ambient'];
+// Each search is a list of Jamendo filters. Hindi mode uses the language filter and the bollywood tag.
+const SEARCHES = hindi
+  ? [{ q: 'lang=hi', language: 'hi' }, { q: 'tags=bollywood', language: 'hi' }]
+  : ['pop', 'rock', 'electronic', 'hiphop', 'jazz', 'classical', 'lounge', 'ambient'].map((g) => ({ q: `tags=${g}` }));
 
 // Creative Commons URL -> the license values the API accepts
 function licenseOf(url = '') {
@@ -46,10 +50,10 @@ const have = new Set((await listed()).map((t) => `${t.title}|${t.artist}`));
 
 mkdirSync('samples/jamendo', { recursive: true });
 let uploaded = 0;
-for (const genre of GENRES) {
+for (const { q, language } of SEARCHES) {
   const url =
-    `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=${perGenre * 3}` +
-    `&tags=${genre}&order=popularity_month&audiodlformat=mp32&boost=popularity_month`;
+    `https://api.jamendo.com/v3.0/tracks/?client_id=${clientId}&format=json&limit=${perGenre * 4}` +
+    `&${q}&order=popularity_month&audiodlformat=mp32&boost=popularity_month`;
   const body = await (await fetch(url)).json();
   let taken = 0;
   for (const t of body.results ?? []) {
@@ -65,6 +69,7 @@ for (const genre of GENRES) {
     form.set('title', t.name.slice(0, 200));
     form.set('artist', t.artist_name.slice(0, 200));
     form.set('license', license);
+    if (language) form.set('language', language);
     form.set('file', await openAsBlob(file), `${t.id}.mp3`);
     const up = await call('/tracks', { method: 'POST', body: form });
     if (!up.ok) {

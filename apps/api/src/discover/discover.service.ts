@@ -138,20 +138,34 @@ export class DiscoverService {
     return publishedByIds(this.prisma, userId, pick(scores, artistOf, limit, 2));
   }
 
+  /** Published tracks in one language, most played first and then newest. */
+  private async inLanguage(userId: string, language: string) {
+    const rows = await this.prisma.track.findMany({
+      where: { status: 'PUBLISHED', language },
+      include: { ...trackInclude, stats: true },
+      orderBy: { id: 'desc' },
+      take: 50,
+    });
+    rows.sort((a, b) => (b.stats?.plays ?? 0) - (a.stats?.plays ?? 0));
+    return toDtos(this.prisma, userId, rows.slice(0, SECTION_SIZE));
+  }
+
   async home(userId: string) {
-    const [jump, forYou, trending, fresh] = await Promise.all([
+    const [jump, forYou, trending, fresh, hindi] = await Promise.all([
       this.library.recent(userId).then((tracks) => tracks.slice(0, 8)),
       this.recommend(userId),
       this.trending(SECTION_SIZE).then((rows) => publishedByIds(this.prisma, userId, rows.map((r) => r.trackId))),
       this.prisma.track
         .findMany({ where: { status: 'PUBLISHED' }, include: trackInclude, orderBy: { id: 'desc' }, take: SECTION_SIZE })
         .then((rows) => toDtos(this.prisma, userId, rows)),
+      this.inLanguage(userId, 'hi'),
     ]);
     const sections = [
       { id: 'jump-back', title: 'Jump back in', tracks: jump },
       { id: 'for-you', title: 'Made for you', tracks: forYou },
       { id: 'trending', title: 'Trending this week', tracks: trending },
       { id: 'new', title: 'New uploads', tracks: fresh },
+      { id: 'hindi', title: 'Hindi & Bollywood', tracks: hindi },
     ];
     return { sections: sections.filter((s) => s.tracks.length) };
   }

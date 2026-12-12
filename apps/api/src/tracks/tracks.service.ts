@@ -63,6 +63,7 @@ export class TracksService {
         uploaderId: userId,
         title: input.title,
         license: input.license,
+        language: input.language,
         artists: { create: { artistId: artist.id } },
       },
       include: trackInclude,

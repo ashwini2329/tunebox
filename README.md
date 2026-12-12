@@ -94,7 +94,7 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 
 ## Real songs
 
-`npm run fetch-songs` downloads popular Creative Commons tracks from [Jamendo](https://devportal.jamendo.com) (about five per genre; `-- --per-genre 10` for more) and uploads them as `demo@example.com`. It needs a free `JAMENDO_CLIENT_ID` in `.env`, and the API and worker running. Tracks already added are skipped, and each track keeps its license.
+`npm run fetch-songs` downloads popular Creative Commons tracks from [Jamendo](https://devportal.jamendo.com) (about five per genre; `-- --per-genre 10` for more). Add `-- --hindi` for independent Hindi artists, which appear on Home as "Hindi & Bollywood" (film and chart songs are commercial and cannot be fetched) and uploads them as `demo@example.com`. It needs a free `JAMENDO_CLIENT_ID` in `.env`, and the API and worker running. Tracks already added are skipped, and each track keeps its license.
 
 Many of these are non-commercial (CC BY-NC...), which is fine for listening on your own machine. Do not publish the audio or host the app publicly with it. The downloads go to `samples/`, which git ignores.
 

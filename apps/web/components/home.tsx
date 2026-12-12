@@ -10,6 +10,7 @@ import { TrackCard } from './track-card';
 const HINT: Record<string, string> = {
   'for-you': 'Based on what you play, like and skip',
   trending: 'Most played by everyone this week',
+  hindi: 'Independent Hindi artists',
 };
 
 function greeting() {

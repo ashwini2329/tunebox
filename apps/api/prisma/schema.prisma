@@ -115,6 +115,8 @@ model Track {
   failureReason String?     @map("failure_reason")
   // Where the audio came from and under what licence it may be used
   license       String
+  // ISO 639-1 code of the sung language, when known (for example "hi")
+  language      String?
   createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz
 
   uploader      User            @relation(fields: [uploaderId], references: [id], onDelete: Cascade)

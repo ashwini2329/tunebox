@@ -6,6 +6,7 @@ export const uploadSchema = z.object({
   title: z.string().trim().min(1, 'Enter a title').max(200),
   artist: z.string().trim().min(1, 'Enter an artist').max(200),
   license: z.enum(LICENSES, 'Choose where this audio comes from'),
+  language: z.string().trim().toLowerCase().regex(/^[a-z]{2}$/).optional(),
 });
 
 export const listSchema = z.object({ cursor: z.uuid().optional() });
