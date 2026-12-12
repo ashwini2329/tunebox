@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
-import { AppShell } from '../../components/app-shell';
-import { RequestError, uploadTrack } from '../../lib/api';
+import { RequestError, uploadTrack } from '../../../lib/api';
 
 export default function UploadPage() {
   const router = useRouter();
@@ -28,7 +27,7 @@ export default function UploadPage() {
   }
 
   return (
-    <AppShell>
+    <>
       <div className="card upload-card">
         <h1>Upload a <span className="gradient-text">track</span></h1>
         <p>Share your own sound. Pick a file and it will be ready to play in a moment.</p>
@@ -68,6 +67,6 @@ export default function UploadPage() {
         </form>
         <Link href="/">Back to your library</Link>
       </div>
-    </AppShell>
+    </>
   );
 }

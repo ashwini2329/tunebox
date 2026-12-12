@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Cover } from '../../components/cover';
-import { AppShell } from '../../components/app-shell';
-import { NameForm } from '../../components/name-form';
-import { createPlaylist, listPlaylists, PlaylistSummary } from '../../lib/api';
+import { Cover } from '../../../components/cover';
+import { NameForm } from '../../../components/name-form';
+import { createPlaylist, listPlaylists, PlaylistSummary } from '../../../lib/api';
 
 function Playlists() {
   const [playlists, setPlaylists] = useState<PlaylistSummary[] | null>(null);
@@ -63,8 +62,8 @@ function Playlists() {
 
 export default function PlaylistsPage() {
   return (
-    <AppShell>
+    <>
       <Playlists />
-    </AppShell>
+    </>
   );
 }

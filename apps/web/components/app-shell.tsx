@@ -106,7 +106,7 @@ export function AppShell({ children, signedOut }: { children: ReactNode; signedO
             </button>
           </div>
         )}
-        <div className="page">
+        <div className="page" key={pathname}>
           {error && (
             <p className="error" role="alert">
               {error}

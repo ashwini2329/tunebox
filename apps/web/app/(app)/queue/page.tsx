@@ -1,9 +1,8 @@
 'use client';
 
-import { AppShell } from '../../components/app-shell';
-import { Cover } from '../../components/cover';
-import { CloseIcon, DownIcon, PlayIcon, RadioIcon, ShuffleIcon, UpIcon } from '../../components/icons';
-import { usePlayer } from '../../components/player';
+import { Cover } from '../../../components/cover';
+import { CloseIcon, DownIcon, PlayIcon, RadioIcon, ShuffleIcon, UpIcon } from '../../../components/icons';
+import { usePlayer } from '../../../components/player';
 
 function Queue() {
   const player = usePlayer();
@@ -99,8 +98,8 @@ function Queue() {
 
 export default function QueuePage() {
   return (
-    <AppShell>
+    <>
       <Queue />
-    </AppShell>
+    </>
   );
 }

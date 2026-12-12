@@ -3,11 +3,10 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { Cover } from '../../components/cover';
-import { AppShell } from '../../components/app-shell';
-import { usePlayer } from '../../components/player';
-import { TrackList } from '../../components/track-list';
-import { search, SearchResults, SearchType } from '../../lib/api';
+import { Cover } from '../../../components/cover';
+import { usePlayer } from '../../../components/player';
+import { TrackList } from '../../../components/track-list';
+import { search, SearchResults, SearchType } from '../../../lib/api';
 
 const FILTERS: { value: SearchType | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -118,10 +117,10 @@ function Results() {
 
 export default function SearchPage() {
   return (
-    <AppShell>
+    <>
       <Suspense fallback={<p>Loading…</p>}>
         <Results />
       </Suspense>
-    </AppShell>
+    </>
   );
 }

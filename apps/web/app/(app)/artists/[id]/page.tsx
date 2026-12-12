@@ -2,12 +2,11 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { AppShell } from '../../../components/app-shell';
-import { Cover } from '../../../components/cover';
-import { PlayIcon, RadioIcon } from '../../../components/icons';
-import { usePlayer } from '../../../components/player';
-import { TrackList } from '../../../components/track-list';
-import { getArtist, Track } from '../../../lib/api';
+import { Cover } from '../../../../components/cover';
+import { PlayIcon, RadioIcon } from '../../../../components/icons';
+import { usePlayer } from '../../../../components/player';
+import { TrackList } from '../../../../components/track-list';
+import { getArtist, Track } from '../../../../lib/api';
 
 function Artist({ id }: { id: string }) {
   const [data, setData] = useState<{ name: string; tracks: Track[] } | null>(null);
@@ -55,8 +54,8 @@ function Artist({ id }: { id: string }) {
 export default function ArtistPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <AppShell>
+    <>
       <Artist id={id} />
-    </AppShell>
+    </>
   );
 }

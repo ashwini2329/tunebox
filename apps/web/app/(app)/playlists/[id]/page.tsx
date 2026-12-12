@@ -2,12 +2,11 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { AppShell } from '../../../components/app-shell';
-import { Cover } from '../../../components/cover';
-import { PlayIcon } from '../../../components/icons';
-import { NameForm } from '../../../components/name-form';
-import { usePlayer } from '../../../components/player';
-import { TrackList } from '../../../components/track-list';
+import { Cover } from '../../../../components/cover';
+import { PlayIcon } from '../../../../components/icons';
+import { NameForm } from '../../../../components/name-form';
+import { usePlayer } from '../../../../components/player';
+import { TrackList } from '../../../../components/track-list';
 import {
   deletePlaylist,
   editPlaylist,
@@ -16,7 +15,7 @@ import {
   PlaylistEdit,
   renamePlaylist,
   RequestError,
-} from '../../../lib/api';
+} from '../../../../lib/api';
 
 function PlaylistView({ id }: { id: string }) {
   const router = useRouter();
@@ -145,8 +144,8 @@ function PlaylistView({ id }: { id: string }) {
 export default function PlaylistPage() {
   const { id } = useParams<{ id: string }>();
   return (
-    <AppShell>
+    <>
       <PlaylistView id={id} />
-    </AppShell>
+    </>
   );
 }
