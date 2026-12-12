@@ -15,9 +15,9 @@ const hindi = process.argv.includes('--hindi');
 const API = process.env.API_URL ?? 'http://localhost:4100/api/v1';
 const email = process.env.SEED_EMAIL ?? 'demo@example.com';
 const password = process.env.SEED_PASSWORD ?? 'correct-horse-battery';
-// Each search is a list of Jamendo filters. Hindi mode uses the language filter and the bollywood tag.
+// Each search is a list of Jamendo filters. Hindi mode uses the language filter (only these are marked Hindi) and the bollywood tag (added to the library, but kept off the Hindi shelf because a tag does not mean Hindi vocals).
 const SEARCHES = hindi
-  ? [{ q: 'lang=hi', language: 'hi' }, { q: 'tags=bollywood', language: 'hi' }]
+  ? [{ q: 'lang=hi', language: 'hi' }, { q: 'tags=bollywood' }]
   : ['pop', 'rock', 'electronic', 'hiphop', 'jazz', 'classical', 'lounge', 'ambient'].map((g) => ({ q: `tags=${g}` }));
 
 // Creative Commons URL -> the license values the API accepts
