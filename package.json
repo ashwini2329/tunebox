@@ -19,7 +19,8 @@
     "build": "npm run build --workspaces",
     "samples": "node scripts/make-samples.mjs",
     "seed": "node scripts/seed.mjs",
-    "loadtest": "node scripts/loadtest.mjs"
+    "loadtest": "node scripts/loadtest.mjs",
+    "fetch-songs": "node --env-file=.env scripts/fetch-songs.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

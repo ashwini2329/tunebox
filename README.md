@@ -92,6 +92,12 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - Every message carries a number that only goes up, so a command sent twice or arriving late is ignored. A device that closes leaves its place saved, so another can pick it up.
 - Each browser tab counts as a device, which makes it easy to try with two tabs.
 
+## Real songs
+
+`npm run fetch-songs` downloads popular Creative Commons tracks from [Jamendo](https://devportal.jamendo.com) (about five per genre; `-- --per-genre 10` for more) and uploads them as `demo@example.com`. It needs a free `JAMENDO_CLIENT_ID` in `.env`, and the API and worker running. Tracks already added are skipped, and each track keeps its license.
+
+Many of these are non-commercial (CC BY-NC...), which is fine for listening on your own machine. Do not publish the audio or host the app publicly with it. The downloads go to `samples/`, which git ignores.
+
 ## How it fits together
 
 ```mermaid

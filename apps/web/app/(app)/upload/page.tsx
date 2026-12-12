@@ -52,6 +52,10 @@ export default function UploadPage() {
               <option value="cc0">Creative Commons CC0</option>
               <option value="cc-by">Creative Commons BY</option>
               <option value="cc-by-sa">Creative Commons BY-SA</option>
+              <option value="cc-by-nd">Creative Commons BY-ND</option>
+              <option value="cc-by-nc">Creative Commons BY-NC (personal use)</option>
+              <option value="cc-by-nc-sa">Creative Commons BY-NC-SA (personal use)</option>
+              <option value="cc-by-nc-nd">Creative Commons BY-NC-ND (personal use)</option>
             </select>
           </label>
           <label>
