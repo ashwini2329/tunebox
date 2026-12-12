@@ -92,6 +92,73 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - Every message carries a number that only goes up, so a command sent twice or arriving late is ignored. A device that closes leaves its place saved, so another can pick it up.
 - Each browser tab counts as a device, which makes it easy to try with two tabs.
 
+## How it fits together
+
+```mermaid
+flowchart LR
+  Browser["Browser<br/>Next.js app + hls.js"] -->|"/api (proxied)"| API
+  Browser <-->|"WebSocket<br/>/api/v1/connect"| API
+  subgraph API["NestJS API"]
+    direction TB
+    Auth & Library & Search & Discover & Devices & Media
+  end
+  API --> PG[("PostgreSQL<br/>data, outbox, pg_trgm")]
+  API <--> Redis[("Redis<br/>queues, presence, pub/sub")]
+  API --> MinIO[("MinIO<br/>uploads + HLS segments")]
+  Redis --> Worker["Worker<br/>FFmpeg, outbox relay, consumers"]
+  Worker --> PG
+  Worker <--> MinIO
+```
+
+Upload to playback:
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant S as MinIO
+  participant Q as Redis queue
+  participant W as Worker
+  B->>A: POST /tracks (audio file)
+  A->>S: store original
+  A->>Q: transcode job
+  Q->>W: job
+  W->>S: read original, write 4 AAC renditions as HLS
+  W->>A: track becomes PUBLISHED (database)
+  B->>A: POST /playback/sessions
+  A-->>B: manifest URL signed for this track
+  B->>A: GET master.m3u8, index.m3u8, init.mp4, seg_000.m4s
+  A->>S: read segment (no database call)
+  A-->>B: audio
+```
+
+Listening events (why a play is never counted twice):
+
+```mermaid
+flowchart LR
+  P["Player<br/>event with browser-made ID"] -->|"POST /events/batch"| A[API]
+  A -->|"one transaction"| T[("event row + outbox row")]
+  T --> R["Relay<br/>outbox to queue"]
+  R --> Q[BullMQ]
+  Q --> C1["Consumer: history"]
+  Q --> C2["Consumer: play counts"]
+  C1 & C2 --> D[("processed_events<br/>skip repeats")]
+```
+
+## Measured numbers
+
+`npm run loadtest` (`scripts/loadtest.mjs`) signs in as the demo user and drives the running API. These figures come from one Mac, with the databases in Docker and the API in Node dev mode: one API process, no CDN, no network delay, 45-second sample tracks. They show how the code behaves, not what a deployed system would do.
+
+| What | Result |
+| --- | --- |
+| Time to first audio, one listener (authorize, manifest, rendition playlist, init and first segment) | p50 13 ms, p95 16 ms |
+| 50 listeners starting tracks back to back for 15 s | about 870 starts per second, p50 52 ms, p95 92 ms, p99 111 ms, no failures |
+| Home feed, 20 clients | 480 requests per second, p95 54 ms |
+| Track list, 20 clients | 2,480 requests per second, p95 11 ms |
+| Search, 20 clients | 1,230 requests per second, p95 25 ms |
+
+Segments come from MinIO without touching PostgreSQL, which is why starting a track stays cheap. The home feed is the heaviest read because it runs several ranking queries; caching it per user for a minute would be the first fix.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
