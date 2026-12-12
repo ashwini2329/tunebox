@@ -113,8 +113,10 @@ export class DevicesService implements OnModuleDestroy {
         const last = await this.state(userId);
         if (last) {
           // Nobody is playing it now, but it can be picked up where it stopped
-          await this.redis.set(key.state(userId), JSON.stringify({ ...last, playing: false }), 'EX', STATE_TTL_SECONDS);
-          await this.publish({ userId, message: { type: 'state', from: null, state: { ...last, playing: false } } });
+          // Freeze the position where it would be now
+          const frozen = { ...last, playing: false, positionMs: last.positionMs + (last.playing ? Date.now() - last.at : 0), at: Date.now() };
+          await this.redis.set(key.state(userId), JSON.stringify(frozen), 'EX', STATE_TTL_SECONDS);
+          await this.publish({ userId, message: { type: 'state', from: null, state: frozen } });
         }
       }
       await this.announce(userId);
@@ -144,7 +146,7 @@ export class DevicesService implements OnModuleDestroy {
     // An idle device that is not the player has nothing to say
     if (active && active !== device.id && !incoming.playing) return;
     const previous = await this.state(userId);
-    const stored: DeviceState = { ...incoming, queue: incoming.queue ?? previous?.queue ?? [] };
+    const stored: DeviceState = { ...incoming, queue: incoming.queue ?? previous?.queue ?? [], at: Date.now() };
     await this.redis.set(key.state(userId), JSON.stringify(stored), 'EX', STATE_TTL_SECONDS);
 
     if (active !== device.id) {
@@ -177,7 +179,9 @@ export class DevicesService implements OnModuleDestroy {
     if (previous && previous !== to) {
       await this.publish({ userId, to: previous, message: { type: 'command', cmd: 'pause', from: from.id } });
     }
-    await this.publish({ userId, to, message: { type: 'take', from: from.id, state } });
+    // A playing track has moved on since it was last reported
+    const position = state ? state.positionMs + (state.playing ? Date.now() - state.at : 0) : 0;
+    await this.publish({ userId, to, message: { type: 'take', from: from.id, state: state && { ...state, positionMs: position } } });
     await this.announce(userId);
   }
 

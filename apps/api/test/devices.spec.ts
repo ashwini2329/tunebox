@@ -204,7 +204,10 @@ describe('device control over WebSocket', () => {
 
     laptop.send({ type: 'transfer', to: laptop.id });
     const take = await laptop.next((m) => m.type === 'take');
-    expect(take.state).toMatchObject({ positionMs: 61_000, trackId: queue[0].id });
+    expect(take.state).toMatchObject({ trackId: queue[0].id });
+    // It was playing, so a moment has passed since it was reported
+    expect(take.state.positionMs).toBeGreaterThanOrEqual(61_000);
+    expect(take.state.positionMs).toBeLessThan(70_000);
     expect(take.state.queue).toHaveLength(2);
     await phone.next((m) => m.type === 'command' && m.cmd === 'pause');
     await phone.next((m) => m.type === 'devices' && m.activeId === laptop.id);
@@ -219,9 +222,13 @@ describe('device control over WebSocket', () => {
     const laptop = await connect(alice, 'Laptop');
     // The server marks the state as stopped once it has noticed the phone is gone
     const snapshot = await laptop.next((m) => m.type === 'state' && m.state && !m.state.playing);
-    expect(snapshot.state).toMatchObject({ positionMs: 90_000, playing: false });
+    expect(snapshot.state).toMatchObject({ playing: false });
+    expect(snapshot.state.positionMs).toBeGreaterThanOrEqual(90_000);
+    expect(snapshot.state.positionMs).toBeLessThan(100_000);
     laptop.send({ type: 'transfer', to: laptop.id });
-    expect((await laptop.next((m) => m.type === 'take')).state).toMatchObject({ positionMs: 90_000 });
+    const take = await laptop.next((m) => m.type === 'take');
+    expect(take.state).toMatchObject({ playing: false });
+    expect(take.state.positionMs).toBeGreaterThanOrEqual(90_000);
   });
 
   it('keeps a reloaded device registered once, and rejects malformed messages', async () => {

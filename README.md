@@ -83,6 +83,15 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - Radio ("Start radio" in a track's menu) fills the queue from one track: same artist, shared playlists, your taste and a few random picks. It tops itself up as you listen and never ends.
 - Not built: a real fraud check (the API only checks that an event is plausible), country-based charts, and per-user listening features beyond these.
 
+## Control one device from another
+
+- Every tab or device holds a WebSocket to `/api/v1/connect`, opened with the sign-in cookie. The server checks the cookie and the page's origin (`WEB_ORIGINS`), so another website cannot listen in.
+- Online devices are kept in Redis and shown in the device button in the player. Messages travel over Redis pub/sub, so any API instance can serve any device.
+- One device is the player. It reports its track, position and queue when something changes and every 5 seconds. The others show it, move the progress bar on their own, and send commands: play, pause, next, previous, seek.
+- Choosing a device in the picker moves playback there: the new device receives the queue and position and the old one pauses. Starting music on a device stops it everywhere else.
+- Every message carries a number that only goes up, so a command sent twice or arriving late is ignored. A device that closes leaves its place saved, so another can pick it up.
+- Each browser tab counts as a device, which makes it easy to try with two tabs.
+
 ## Roadmap
 
 - [x] Phase 0: repository, CI, schema, sign-up and sign-in
@@ -90,6 +99,6 @@ Any signed-in user can upload unless `UPLOADER_EMAILS` is set in `.env`. Set it 
 - [x] Phase 2: likes, playlists, queue, history
 - [x] Phase 3: search
 - [x] Phase 4: events, play counts, home feed, radio
-- [ ] Phase 5: control one device from another
+- [x] Phase 5: control one device from another
 
 Audio used here must be your own, public domain or suitably licensed.

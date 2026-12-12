@@ -518,12 +518,14 @@ button.heart[aria-pressed='true'] { color: #ff5c8a; }
   .topbar .logo { display: inline-flex; }
   .topbar .logo span:last-child { display: none; }
   .content { padding-bottom: 230px; }
-  .player { left: 8px; right: 8px; bottom: 74px; grid-template-columns: 1fr auto; padding: 10px 12px; gap: 8px; }
+  .player { left: 8px; right: 8px; bottom: 74px; grid-template-columns: 1fr auto auto; padding: 10px 12px; gap: 8px; }
   .vinyl { width: 50px; height: 50px; }
   .controls-col { display: contents; }
   .controls > .icon:first-child, .controls > .icon:last-child { display: none; }
   .seek { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-  .right-col { display: none; }
+  .right-col { grid-column: 3; grid-row: 1; }
+  .right-col .button-link, .right-col > button { display: none; }
+  .device-menu { right: -8px; }
   .controls { gap: 0; }
   .controls .main { width: 46px; height: 46px; }
   .toast-zone { bottom: 190px; }
@@ -553,3 +555,27 @@ input[type='file']::file-selector-button { font: inherit; font-weight: 700; marg
 /* Wide children (the scrolling shelves) must scroll inside their section, not stretch the page */
 .page, .page > *, .page > section > * { min-width: 0; }
 .page { max-width: 100%; }
+
+/* ---------- Device picker ---------- */
+.devices { position: relative; }
+.device-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 14px);
+  width: min(320px, 86vw);
+  padding: 14px;
+  border-radius: 20px;
+  background: rgb(18 11 36 / 0.96);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.8);
+  animation: rise 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.device-menu h3 { font-size: 0.95rem; margin-bottom: 8px; }
+.device-menu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+button.device { width: 100%; justify-content: flex-start; gap: 12px; text-align: left; padding: 10px 12px; border-radius: 14px; background: transparent; color: var(--text); box-shadow: none; font-weight: 400; }
+button.device:hover { background: var(--surface-2); transform: none; box-shadow: none; }
+button.device.on { background: hsl(var(--hue) 90% 60% / 0.2); }
+button.device svg { flex: none; color: var(--muted); }
+button.device.on svg { color: var(--accent-3); }
+.device-menu .notice { margin-top: 8px; }

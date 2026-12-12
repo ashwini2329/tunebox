@@ -65,3 +65,11 @@ export const UpIcon = icon(<path d="m6 15 6-6 6 6" />);
 export const DownIcon = icon(<path d="m6 9 6 6 6-6" />);
 export const SparkIcon = icon(<path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800ZM19 16l.8 2.200L22 19l-2.200.8L19 22l-.8-2.200L16 19l2.200-.8Z" />, true);
 export const SignOutIcon = icon(<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9" />);
+export const DevicesIcon = icon(
+  <>
+    <rect x="3" y="4" width="14" height="10" rx="2" />
+    <path d="M7 18h6M10 14v4" />
+    <rect x="15" y="9" width="6" height="11" rx="1.500" />
+    <circle cx="18" cy="16" r="1" />
+  </>,
+);

@@ -3,12 +3,15 @@
 import Hls from 'hls.js';
 import Link from 'next/link';
 import { createContext, CSSProperties, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { formatTime, getRadio, loadQueue, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
+import { currentUser, formatTime, getRadio, loadQueue, RequestError, saveQueue, startPlayback, Track } from '../lib/api';
+import { Connection, DeviceInfo, RemoteState, ServerMessage, thisDevice } from '../lib/connect';
 import { discardPending, flush, report } from '../lib/events';
 import { hueOf } from '../lib/cover';
 import { Cover } from './cover';
+import { DevicePicker } from './device-picker';
 import { NextIcon, PauseIcon, PlayIcon, PrevIcon, QueueIcon, RadioIcon, RepeatIcon, ShuffleIcon } from './icons';
 import * as q from '../lib/queue';
+import { useToast } from './toast';
 
 type Repeat = 'off' | 'all' | 'one';
 
@@ -36,6 +39,12 @@ type Player = {
   restore: () => void;
   /** Clear everything, for sign-out. */
   reset: () => void;
+  /** Your other devices that are online, and the one that is playing. */
+  devices: DeviceInfo[];
+  activeId: string | null;
+  deviceId: string;
+  /** Move playback to a device (possibly this one). */
+  transfer: (deviceId: string) => void;
 };
 
 const PlayerContext = createContext<Player | null>(null);
@@ -73,6 +82,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [missingId, setMissingId] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<Repeat>('off');
   const [radio, setRadio] = useState(false);
+  const toast = useToast();
+
+  // ---- Other devices ----
+  const connRef = useRef<Connection | null>(null);
+  const meRef = useRef<DeviceInfo>({ id: '', name: '' });
+  const sentQueueRef = useRef('');
+  const lastSeekRef = useRef(0);
+  const handlerRef = useRef<(message: ServerMessage) => void>(() => undefined);
+  const reportRef = useRef<() => void>(() => undefined);
+  const [myId, setMyId] = useState('');
+  const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // What the playing device last said, and when it arrived, so the progress bar can keep moving
+  const [remote, setRemote] = useState<{ state: RemoteState & { queue: Track[] }; at: number } | null>(null);
+  const [now, setNow] = useState(0);
 
   const current = queue.tracks[queue.index] ?? null;
 
@@ -207,6 +231,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const restore = useCallback(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
+    if (!connRef.current) {
+      const me = thisDevice();
+      meRef.current = me;
+      setMyId(me.id);
+      connRef.current = new Connection(
+        me,
+        (message) => handlerRef.current(message),
+        () => {
+          // A new connection knows nothing yet: tell it about this device again
+          sentQueueRef.current = '';
+          reportRef.current();
+        },
+        () => currentUser(),
+      );
+      connRef.current.start();
+    }
     loadQueue()
       .then((saved) => {
         // Do not overwrite something the user has started in the meantime
@@ -218,6 +258,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => {
     halt();
     discardPending();
+    connRef.current?.stop();
+    connRef.current = null;
+    setDevices([]);
+    setActiveId(null);
+    setRemote(null);
     radioSeedRef.current = null;
     setRadio(false);
     restoredRef.current = false;
@@ -267,6 +312,124 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       .finally(() => (refillingRef.current = false));
   }, [radio, upcoming, queue]);
 
+  // ---- Control from other devices ----
+  const runCommand = (cmd: string, positionMs?: number) => {
+    const audio = audioRef.current;
+    if (cmd === 'pause') audio?.pause();
+    else if (cmd === 'play') {
+      if (current && (loadedRef.current !== current.id || audio?.paused)) toggle();
+    } else if (cmd === 'toggle') toggle();
+    else if (cmd === 'next') step(1);
+    else if (cmd === 'prev') step(-1);
+    else if (cmd === 'seek' && positionMs !== undefined && audio && current && loadedRef.current === current.id) {
+      audio.currentTime = positionMs / 1000;
+      setTime(positionMs / 1000);
+    }
+  };
+
+  /** Another device handed playback to this one. */
+  const takeOver = (state: RemoteState & { queue: Track[] }) => {
+    const index = Math.min(state.index, state.queue.length - 1);
+    if (index < 0) return;
+    radioSeedRef.current = null;
+    setRadio(false);
+    setRepeat(state.repeat);
+    setQueue({ tracks: state.queue, index });
+    void load(state.queue[index], state.positionMs / 1000);
+  };
+
+  const onServer = (message: ServerMessage) => {
+    if (message.type === 'devices') {
+      setDevices(message.devices);
+      setActiveId(message.activeId);
+    } else if (message.type === 'state') {
+      if (message.from === meRef.current.id) return;
+      const incoming = message.state;
+      setRemote((before) =>
+        incoming ? { state: { ...incoming, queue: incoming.queue ?? before?.state.queue ?? [] }, at: Date.now() } : null,
+      );
+    } else if (message.type === 'command') runCommand(message.cmd, message.positionMs);
+    else if (message.type === 'take') {
+      if (message.state) takeOver(message.state);
+    } else if (message.type === 'error') toast(message.code === 'offline' ? 'That device is not online any more' : 'Something went wrong');
+  };
+
+  const reportState = () => {
+    const conn = connRef.current;
+    if (!conn || !current) return;
+    // An idle device that is not the player has nothing to report
+    if (!playing && activeId !== meRef.current.id) return;
+    const audio = audioRef.current;
+    const seconds = loadedRef.current === current.id && audio ? audio.currentTime : time;
+    // Only a window of a very long queue is shared
+    const start = Math.max(0, Math.min(queue.index - 20, queue.tracks.length - 200));
+    const key = queue.tracks.map((t) => t.id).join();
+    const withQueue = key !== sentQueueRef.current;
+    const sent = conn.send({
+      type: 'state',
+      state: {
+        trackId: current.id,
+        positionMs: Math.round(seconds * 1000),
+        playing,
+        repeat,
+        index: queue.index - start,
+        ...(withQueue ? { queue: queue.tracks.slice(start, start + 200) } : {}),
+      },
+    });
+    if (sent && withQueue) sentQueueRef.current = key;
+  };
+
+  useEffect(() => {
+    handlerRef.current = onServer;
+    reportRef.current = reportState;
+  });
+
+  // Tell the other devices when something changes, and now and then while playing
+  const queueKey = queue.tracks.map((t) => t.id).join();
+  useEffect(() => {
+    reportRef.current();
+  }, [current?.id, playing, repeat, queueKey, queue.index, activeId]);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => reportRef.current(), 5000);
+    return () => clearInterval(timer);
+  }, [playing]);
+  useEffect(() => {
+    const audio = audioRef.current;
+    const seeked = () => reportRef.current();
+    audio?.addEventListener('seeked', seeked);
+    return () => audio?.removeEventListener('seeked', seeked);
+  }, []);
+  useEffect(() => () => connRef.current?.stop(), []);
+
+  // What the bar shows: this device, or the one that is playing elsewhere
+  const remoteTrack = remote?.state.queue.find((t) => t.id === remote.state.trackId);
+  const elsewhere = !!remoteTrack && activeId !== null && activeId !== myId;
+  const snapshot = !!remoteTrack && activeId === null && !current;
+  const remoteView = elsewhere || snapshot;
+  const remotePlaying = remoteView && !!remote?.state.playing && elsewhere;
+  useEffect(() => {
+    if (!remotePlaying) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(timer);
+  }, [remotePlaying]);
+
+  const shown = remoteView ? remoteTrack! : current;
+  const shownPlaying = remoteView ? remotePlaying : playing;
+  const remoteSeconds =
+    remoteView && remote
+      ? Math.min(remoteTrack!.durationMs / 1000, (remote.state.positionMs + (remotePlaying ? Math.max(0, Math.max(now, remote.at) - remote.at) : 0)) / 1000)
+      : 0;
+  const shownTime = remoteView ? remoteSeconds : time;
+  const shownDuration = remoteView ? remoteTrack!.durationMs / 1000 : duration;
+  const activeName = devices.find((d) => d.id === activeId)?.name ?? 'another device';
+
+  const transfer = (deviceId: string) => connRef.current?.send({ type: 'transfer', to: deviceId });
+  const remoteCommand = (cmd: 'toggle' | 'next' | 'prev' | 'seek', positionMs?: number) => {
+    if (snapshot) return transfer(myId);
+    if (activeId) connRef.current?.send({ type: 'command', to: activeId, cmd, positionMs });
+  };
+
   const value: Player = {
     current,
     playing,
@@ -301,6 +464,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     forget,
     restore,
     reset,
+    devices,
+    activeId,
+    deviceId: myId,
+    transfer,
   };
 
   return (
@@ -314,34 +481,50 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
         onEnded={ended}
       />
-      {current && (
+      {shown && (
         <div className="player" role="region" aria-label="Player">
           <div className="now-left">
-            <span className={`vinyl ${playing ? 'spinning' : ''}`}>
-              <Cover seed={current.id} />
+            <span className={`vinyl ${shownPlaying ? 'spinning' : ''}`}>
+              <Cover seed={shown.id} />
             </span>
             <div className="now">
-              <strong>{current.title}</strong>
-              <span>{error || (radio ? `${current.artist} · Radio` : current.artist)}</span>
+              <strong>{shown.title}</strong>
+              <span>
+                {remoteView
+                  ? snapshot
+                    ? 'Continue on this device'
+                    : `Playing on ${activeName}`
+                  : error || (radio ? `${shown.artist} · Radio` : shown.artist)}
+              </span>
             </div>
           </div>
           <div className="controls-col">
             <div className="controls">
-              <button className="icon" onClick={() => setQueue((now) => q.shuffleUpcoming(now))} aria-label="Shuffle what is next">
+              <button
+                className="icon"
+                disabled={remoteView}
+                onClick={() => setQueue((now) => q.shuffleUpcoming(now))}
+                aria-label="Shuffle what is next"
+              >
                 <ShuffleIcon size={20} />
               </button>
-              <button className="icon" onClick={() => step(-1)} aria-label="Previous track">
+              <button className="icon" onClick={() => (remoteView ? remoteCommand('prev') : step(-1))} aria-label="Previous track">
                 <PrevIcon size={24} />
               </button>
-              <button className="main" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
-                {playing ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
+              <button
+                className="main"
+                onClick={() => (remoteView ? remoteCommand('toggle') : toggle())}
+                aria-label={shownPlaying ? 'Pause' : 'Play'}
+              >
+                {shownPlaying ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
               </button>
-              <button className="icon" onClick={() => step(1)} aria-label="Next track">
+              <button className="icon" onClick={() => (remoteView ? remoteCommand('next') : step(1))} aria-label="Next track">
                 <NextIcon size={24} />
               </button>
               <button
                 className="icon"
                 style={{ position: 'relative' }}
+                disabled={remoteView}
                 aria-pressed={repeat !== 'off'}
                 aria-label={repeat === 'off' ? 'Repeat off' : repeat === 'all' ? 'Repeat all' : 'Repeat one'}
                 onClick={() => setRepeat(repeat === 'off' ? 'all' : repeat === 'all' ? 'one' : 'off')}
@@ -351,31 +534,52 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="seek">
-              <span>{formatTime(time)}</span>
+              <span>{formatTime(shownTime)}</span>
               <input
                 type="range"
                 aria-label="Seek"
                 min={0}
-                max={duration || 0}
+                max={shownDuration || 0}
                 step={0.1}
-                value={Math.min(time, duration)}
-                style={{ '--pct': `${duration ? (Math.min(time, duration) / duration) * 100 : 0}%` } as CSSProperties}
+                disabled={snapshot}
+                value={Math.min(shownTime, shownDuration)}
+                style={{ '--pct': `${shownDuration ? (Math.min(shownTime, shownDuration) / shownDuration) * 100 : 0}%` } as CSSProperties}
                 onChange={(e) => {
-                  if (loadedRef.current !== current.id) return;
                   const value = Number(e.target.value);
+                  if (remoteView) {
+                    // Show the move at once; send at most a few per second while dragging
+                    setRemote((r) => r && { ...r, state: { ...r.state, positionMs: value * 1000 }, at: Date.now() });
+                    if (Date.now() - lastSeekRef.current > 120) {
+                      lastSeekRef.current = Date.now();
+                      remoteCommand('seek', Math.round(value * 1000));
+                    }
+                    return;
+                  }
+                  if (!current || loadedRef.current !== current.id) return;
                   audioRef.current!.currentTime = value;
                   setTime(value);
                 }}
+                onPointerUp={(e) => remoteView && !snapshot && remoteCommand('seek', Math.round(Number(e.currentTarget.value) * 1000))}
               />
-              <span>{formatTime(duration)}</span>
+              <span>{formatTime(shownDuration)}</span>
             </div>
           </div>
           <div className="right-col">
-            {radio && (
-              <button className="icon" aria-pressed="true" aria-label="Stop radio" title="Radio is on. Click to stop" onClick={() => { radioSeedRef.current = null; setRadio(false); }}>
+            {radio && !remoteView && (
+              <button
+                className="icon"
+                aria-pressed="true"
+                aria-label="Stop radio"
+                title="Radio is on. Click to stop"
+                onClick={() => {
+                  radioSeedRef.current = null;
+                  setRadio(false);
+                }}
+              >
                 <RadioIcon size={22} />
               </button>
             )}
+            <DevicePicker devices={devices} activeId={activeId} myId={myId} onPick={transfer} />
             <Link className="icon button-link" href="/queue" aria-label="Open the queue" title="Queue">
               <QueueIcon size={22} />
             </Link>

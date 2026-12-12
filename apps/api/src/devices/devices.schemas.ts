@@ -24,7 +24,7 @@ export const stateSchema = z.object({
   index: z.number().int().min(0).max(MAX_QUEUE),
   queue: z.array(trackSchema).max(MAX_QUEUE).optional(),
 });
-export type DeviceState = z.infer<typeof stateSchema> & { queue: z.infer<typeof trackSchema>[] };
+export type DeviceState = z.infer<typeof stateSchema> & { queue: z.infer<typeof trackSchema>[]; at: number };
 
 const seq = z.number().int().min(0);
 
